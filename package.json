@@ -1,7 +1,7 @@
 {
   "name": "antfu-oxlint-vue",
   "type": "module",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "The antfu ESLint style, ported to oxlint and oxfmt. Drop-in config for Vue and TypeScript projects.",
   "license": "MIT",
   "author": "Vadym Bulakh <bulakhvad@gmail.com>",

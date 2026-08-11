@@ -28,7 +28,6 @@
   "exports": {
     "./oxlintrc": "./configs/antfu.oxlintrc.json",
     "./oxfmtrc": "./configs/antfu.oxfmtrc.json",
-    "./regexp": "./configs/regexp.oxlintrc.json",
     "./package.json": "./package.json"
   },
   "files": [
@@ -47,11 +46,6 @@
   "peerDependencies": {
     "oxlint-vue": ">=0.1.0",
     "eslint-plugin-regexp": ">=2.0.0"
-  },
-  "peerDependenciesMeta": {
-    "eslint-plugin-regexp": {
-      "optional": true
-    }
   },
   "devDependencies": {
     "changelogen": "^0.6.2",

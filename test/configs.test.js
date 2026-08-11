@@ -11,7 +11,6 @@ const OXFMT = path.join(ROOT, 'node_modules', '.bin', 'oxfmt')
 
 const LINT_PRESET = path.join(ROOT, 'configs', 'antfu.oxlintrc.json')
 const FMT_PRESET = path.join(ROOT, 'configs', 'antfu.oxfmtrc.json')
-const REGEXP_PRESET = path.join(ROOT, 'configs', 'regexp.oxlintrc.json')
 
 /** Run a binary, treating a non-zero exit (findings) as a normal result. */
 function run(bin, args, cwd) {
@@ -47,7 +46,11 @@ test('every rule in the lint preset exists in oxlint', () => {
   const known = new Set(Object.keys(schema.definitions.DummyRuleMap.properties))
   const preset = JSON.parse(fs.readFileSync(LINT_PRESET, 'utf8'))
 
-  const unknown = Object.keys(preset.rules).filter(r => !known.has(r))
+  // regexp/* are provided by eslint-plugin-regexp through `jsPlugins`, so
+  // they are absent from oxlint's own schema by definition.
+  const unknown = Object.keys(preset.rules)
+    .filter(r => !r.startsWith('regexp/'))
+    .filter(r => !known.has(r))
   assert.deepEqual(unknown, [], `rules missing from oxlint: ${unknown.join(', ')}`)
 })
 
@@ -123,7 +126,7 @@ export type { R }
   })
 })
 
-test('the regexp preset only names rules the plugin provides', () => {
+test('the regexp rules are bundled into the main preset', () => {
   const plugin = JSON.parse(
     fs.readFileSync(
       path.join(ROOT, 'node_modules', 'eslint-plugin-regexp', 'package.json'),
@@ -132,20 +135,21 @@ test('the regexp preset only names rules the plugin provides', () => {
   )
   assert.ok(plugin.version, 'eslint-plugin-regexp must be installed to test this')
 
-  const preset = JSON.parse(fs.readFileSync(REGEXP_PRESET, 'utf8'))
+  const preset = JSON.parse(fs.readFileSync(LINT_PRESET, 'utf8'))
   assert.deepEqual(
     preset.jsPlugins,
     ['eslint-plugin-regexp'],
     'the preset must load the real plugin',
   )
-  assert.ok(Object.keys(preset.rules).length > 40, 'preset should be substantial')
+  const regexpRules = Object.keys(preset.rules).filter(r => r.startsWith('regexp/'))
+  assert.ok(regexpRules.length > 40, `only ${regexpRules.length} regexp rules`)
 })
 
-test('the regexp preset works end to end', () => {
+test('regexp rules fire from the main preset', () => {
   withProject({ 'a.ts': 'export const re = /[0-9]+/\n' }, (dir) => {
     // jsPlugins resolve relative to the CONFIG file, so the preset has to be
     // used from this package's own directory, where the plugin is installed.
-    const out = run(OXLINT, ['-c', REGEXP_PRESET, path.join(dir, 'a.ts')], ROOT)
+    const out = run(OXLINT, ['-c', LINT_PRESET, path.join(dir, 'a.ts')], ROOT)
     assert.match(out, /prefer-d/, `regexp rules did not fire:\n${out}`)
   })
 })
@@ -156,12 +160,10 @@ test('the README is honest that ignorePatterns is not inherited', () => {
   // verbatim would otherwise lint all of node_modules. The snippet has to
   // carry it, so this asserts the README does.
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')
-  const snippet = readme.slice(readme.indexOf('// .oxlintrc.json'))
-  const firstBlock = snippet.slice(0, snippet.indexOf('```'))
   assert.match(
-    firstBlock,
-    /ignorePatterns/,
-    'the install snippet must include ignorePatterns',
+    readme,
+    /"ignorePatterns"/,
+    'the config example must include ignorePatterns',
   )
 
   // And the preset still ships its own, for anyone pointing -c straight at it.

@@ -1,0 +1,69 @@
+{
+  "name": "antfu-oxlint-vue",
+  "type": "module",
+  "version": "0.1.0",
+  "description": "The antfu ESLint style, ported to oxlint and oxfmt. Drop-in config for Vue and TypeScript projects.",
+  "license": "MIT",
+  "author": "Vadym Bulakh <bulakhvad@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vad1ym/antfu-oxlint-vue.git"
+  },
+  "homepage": "https://github.com/vad1ym/antfu-oxlint-vue#readme",
+  "bugs": "https://github.com/vad1ym/antfu-oxlint-vue/issues",
+  "keywords": [
+    "oxlint",
+    "oxlint-config",
+    "oxfmt",
+    "oxc",
+    "antfu",
+    "eslint-config",
+    "eslint-alternative",
+    "vue",
+    "typescript",
+    "linter",
+    "formatter",
+    "code-style"
+  ],
+  "exports": {
+    "./oxlintrc": "./configs/antfu.oxlintrc.json",
+    "./oxfmtrc": "./configs/antfu.oxfmtrc.json",
+    "./regexp": "./configs/regexp.oxlintrc.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "configs"
+  ],
+  "packageManager": "pnpm@11.1.3",
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
+    "release": "changelogen --release"
+  },
+  "peerDependencies": {
+    "eslint-plugin-regexp": ">=2.0.0",
+    "oxfmt": ">=0.60.0",
+    "oxlint": ">=1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "eslint-plugin-regexp": {
+      "optional": true
+    },
+    "oxfmt": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "changelogen": "^0.6.2",
+    "eslint-plugin-regexp": "^3.1.1",
+    "oxfmt": "^0.63.0",
+    "oxlint": "^1.78.0"
+  },
+  "changelog": {
+    "output": false
+  }
+}

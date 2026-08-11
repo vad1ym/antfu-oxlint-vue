@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The presets are JSON, so there is nothing to build -- but they are only
+      # correct relative to a specific oxlint. One unknown rule name and oxlint
+      # rejects the whole config, taking every other rule down with it, so the
+      # suite checks every name against the installed schema and then proves
+      # the rules actually fire.
+      - run: pnpm test

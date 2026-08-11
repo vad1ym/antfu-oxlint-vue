@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+
+const ROOT = path.resolve(import.meta.dirname, '..')
+const OXLINT = path.join(ROOT, 'node_modules', '.bin', 'oxlint')
+const OXFMT = path.join(ROOT, 'node_modules', '.bin', 'oxfmt')
+
+const LINT_PRESET = path.join(ROOT, 'configs', 'antfu.oxlintrc.json')
+const FMT_PRESET = path.join(ROOT, 'configs', 'antfu.oxfmtrc.json')
+const REGEXP_PRESET = path.join(ROOT, 'configs', 'regexp.oxlintrc.json')
+
+/** Run a binary, treating a non-zero exit (findings) as a normal result. */
+function run(bin, args, cwd) {
+  try {
+    return execFileSync(bin, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  } catch (err) {
+    if (typeof err.stdout === 'string') return err.stdout + (err.stderr ?? '')
+    throw err
+  }
+}
+
+function withProject(files, fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'antfu-oxlint-vue-'))
+  try {
+    for (const [name, content] of Object.entries(files)) {
+      fs.writeFileSync(path.join(dir, name), content, 'utf8')
+    }
+    return fn(dir)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+test('every rule in the lint preset exists in oxlint', () => {
+  // oxlint validates its `rules` map strictly: one unknown name and it rejects
+  // the whole config, so a preset that drifts takes every rule down with it.
+  const schema = JSON.parse(
+    fs.readFileSync(
+      path.join(ROOT, 'node_modules', 'oxlint', 'configuration_schema.json'),
+      'utf8',
+    ),
+  )
+  const known = new Set(Object.keys(schema.definitions.DummyRuleMap.properties))
+  const preset = JSON.parse(fs.readFileSync(LINT_PRESET, 'utf8'))
+
+  const unknown = Object.keys(preset.rules).filter(r => !known.has(r))
+  assert.deepEqual(unknown, [], `rules missing from oxlint: ${unknown.join(', ')}`)
+})
+
+test('oxlint accepts the lint preset', () => {
+  withProject({ 'a.ts': 'export const a = 1\n' }, (dir) => {
+    const out = run(OXLINT, ['-c', LINT_PRESET, path.join(dir, 'a.ts')], dir)
+    assert.ok(
+      !/Failed to parse|unknown field|not found in plugin/i.test(out),
+      `oxlint rejected the preset:\n${out}`,
+    )
+  })
+})
+
+test('the lint preset actually reports the things it claims to', () => {
+  const source = `export const x: any = 1
+if (x == 2) {}
+let never = 3
+console.log(never)
+`
+  withProject({ 'a.ts': source }, (dir) => {
+    const out = run(OXLINT, ['-c', LINT_PRESET, path.join(dir, 'a.ts')], dir)
+    for (const rule of ['eqeqeq', 'prefer-const', 'no-explicit-any', 'no-console']) {
+      assert.match(out, new RegExp(rule), `${rule} did not fire:\n${out}`)
+    }
+  })
+})
+
+test('structural rules live under settings, where oxlint ignores them', () => {
+  // They are not oxlint rules. Listed under `rules` they would be rejected as
+  // unknown names; `settings` is free-form, which is why they sit there.
+  const preset = JSON.parse(fs.readFileSync(LINT_PRESET, 'utf8'))
+  const structural = preset.settings?.vue?.rules
+  assert.ok(structural, 'settings.vue.rules is missing')
+  assert.ok(
+    Object.keys(structural).length >= 18,
+    `expected the full structural set, got ${Object.keys(structural).length}`,
+  )
+  for (const name of Object.keys(structural)) {
+    assert.ok(name.startsWith('vue/'), `unexpected key in settings: ${name}`)
+  }
+})
+
+test('oxfmt accepts the format preset and applies the antfu style', () => {
+  const messy = 'const   msg="hi"\nconst fn = (x) => x * 2\nconst obj = { "key": 1, other: 2 }\nexport { msg, fn, obj }\n'
+  withProject({ 'a.ts': messy, '.oxfmtrc.json': fs.readFileSync(FMT_PRESET, 'utf8') }, (dir) => {
+    run(OXFMT, ['-c', path.join(dir, '.oxfmtrc.json'), path.join(dir, 'a.ts')], dir)
+    const out = fs.readFileSync(path.join(dir, 'a.ts'), 'utf8')
+
+    // The four that distinguish the antfu style from oxfmt's defaults.
+    assert.match(out, /const msg = 'hi'/, 'singleQuote + semi:false')
+    assert.ok(!/'hi';/.test(out), 'must not add semicolons')
+    assert.match(out, /const fn = x => x \* 2/, 'arrowParens: avoid')
+    assert.match(out, /\{ key: 1, other: 2 \}/, 'quoteProps: consistent')
+  })
+})
+
+test('the format preset sorts imports the way perfectionist does', () => {
+  const source = `import { b } from '@scope/b'
+import type { R } from '@scope/r'
+import { z } from 'zod'
+export { b, z }
+export type { R }
+`
+  withProject({ 'a.ts': source, '.oxfmtrc.json': fs.readFileSync(FMT_PRESET, 'utf8') }, (dir) => {
+    run(OXFMT, ['-c', path.join(dir, '.oxfmtrc.json'), path.join(dir, 'a.ts')], dir)
+    const lines = fs.readFileSync(path.join(dir, 'a.ts'), 'utf8').split('\n')
+    const firstImport = lines.findIndex(l => l.startsWith('import'))
+    assert.match(
+      lines[firstImport],
+      /^import type/,
+      `type imports must come first:\n${lines.join('\n')}`,
+    )
+  })
+})
+
+test('the regexp preset only names rules the plugin provides', () => {
+  const plugin = JSON.parse(
+    fs.readFileSync(
+      path.join(ROOT, 'node_modules', 'eslint-plugin-regexp', 'package.json'),
+      'utf8',
+    ),
+  )
+  assert.ok(plugin.version, 'eslint-plugin-regexp must be installed to test this')
+
+  const preset = JSON.parse(fs.readFileSync(REGEXP_PRESET, 'utf8'))
+  assert.deepEqual(
+    preset.jsPlugins,
+    ['eslint-plugin-regexp'],
+    'the preset must load the real plugin',
+  )
+  assert.ok(Object.keys(preset.rules).length > 40, 'preset should be substantial')
+})
+
+test('the regexp preset works end to end', () => {
+  withProject({ 'a.ts': 'export const re = /[0-9]+/\n' }, (dir) => {
+    // jsPlugins resolve relative to the CONFIG file, so the preset has to be
+    // used from this package's own directory, where the plugin is installed.
+    const out = run(OXLINT, ['-c', REGEXP_PRESET, path.join(dir, 'a.ts')], ROOT)
+    assert.match(out, /prefer-d/, `regexp rules did not fire:\n${out}`)
+  })
+})
+
+test('the README is honest that ignorePatterns is not inherited', () => {
+  // oxlint does not merge `ignorePatterns` through `extends`. A preset
+  // therefore cannot supply it, and a user who copies the install snippet
+  // verbatim would otherwise lint all of node_modules. The snippet has to
+  // carry it, so this asserts the README does.
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')
+  const snippet = readme.slice(readme.indexOf('// .oxlintrc.json'))
+  const firstBlock = snippet.slice(0, snippet.indexOf('```'))
+  assert.match(
+    firstBlock,
+    /ignorePatterns/,
+    'the install snippet must include ignorePatterns',
+  )
+
+  // And the preset still ships its own, for anyone pointing -c straight at it.
+  const preset = JSON.parse(fs.readFileSync(LINT_PRESET, 'utf8'))
+  assert.ok(
+    preset.ignorePatterns?.includes('**/node_modules/**'),
+    'the preset should still ignore node_modules when used directly',
+  )
+})

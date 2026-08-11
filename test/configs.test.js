@@ -197,3 +197,54 @@ test('the JS presets are importable by their public names', async () => {
   assert.ok(lint.ignorePatterns?.length, 'ignorePatterns must survive the spread')
   assert.equal(fmt.semi, false, 'format preset should carry the antfu style')
 })
+
+test('antfu() routes vue rules by name', async () => {
+  const antfu = (await import('antfu-oxlint-vue')).default
+  const cfg = antfu({
+    rules: {
+      'no-console': 'off',
+      'vue/no-v-html': 'off', // ours -- a template rule
+      'vue/max-props': 'error', // oxlint's -- a script rule
+    },
+  })
+
+  assert.equal(cfg.settings.vue.rules['vue/no-v-html'], 'off', 'template rule should move to settings')
+  assert.ok(!('vue/no-v-html' in cfg.rules), 'template rule must not reach oxlint: it would reject it')
+  assert.equal(cfg.rules['vue/max-props'], 'error', 'native vue rule stays in rules')
+  assert.equal(cfg.rules['no-console'], 'off')
+})
+
+test('antfu() keeps the preset when overriding', async () => {
+  const antfu = (await import('antfu-oxlint-vue')).default
+  const cfg = antfu({ rules: { 'no-console': 'off' } })
+  assert.ok(Object.keys(cfg.rules).length > 90, 'the preset rules must survive')
+  assert.equal(Object.keys(cfg.settings.vue.rules).length, 18, 'all template rules must survive')
+  assert.ok(cfg.ignorePatterns?.length, 'ignorePatterns must survive')
+})
+
+test('antfu() rejects an unknown vue rule with a suggestion', async () => {
+  const antfu = (await import('antfu-oxlint-vue')).default
+  // Only reached when the config is imported directly -- the CLI currently
+  // swallows a config that throws and lints with an empty one instead.
+  assert.throws(
+    () => antfu({ rules: { 'vue/no-v-htlm': 'off' } }),
+    /unknown rule "vue\/no-v-htlm"[\s\S]*Did you mean: vue\/no-v-html/,
+  )
+})
+
+test('antfu() lets an explicit settings.vue.rules win', async () => {
+  const antfu = (await import('antfu-oxlint-vue')).default
+  const cfg = antfu({
+    rules: { 'vue/no-v-html': 'off' },
+    settings: { vue: { rules: { 'vue/no-v-html': 'error' } } },
+  })
+  assert.equal(cfg.settings.vue.rules['vue/no-v-html'], 'error')
+})
+
+test('the two vue rule namespaces never overlap', async () => {
+  // Routing by name is only unambiguous while this holds.
+  const { structuralRuleNames } = await import('oxlint-vue')
+  const { NATIVE_VUE_RULES } = await import('antfu-oxlint-vue/native-vue-rules')
+  const clash = structuralRuleNames.filter(n => NATIVE_VUE_RULES.has(n))
+  assert.deepEqual(clash, [], `oxlint now implements these natively: ${clash.join(', ')}`)
+})

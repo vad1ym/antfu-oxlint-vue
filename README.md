@@ -25,48 +25,36 @@ rules. Everything is included — nothing else to install or enable.
 
 ## Overriding
 
-`init` writes `oxlint.config.mjs`, which spreads the preset — so anything you
-add wins, and you can see exactly what you inherit.
-
-**oxlint rules** go under `rules`:
+`init` writes `oxlint.config.mjs`:
 
 ```js
-import { defineConfig } from 'oxlint'
-import preset from 'antfu-oxlint-vue/oxlintrc'
+import antfu from 'antfu-oxlint-vue'
 
-export default defineConfig({
-  ...preset,
+export default antfu()
+```
 
+Every rule goes under `rules`, whatever it targets:
+
+```js
+export default antfu({
   rules: {
-    ...preset.rules,
     'no-console': 'off',
     'typescript/no-explicit-any': 'error',
     'regexp/prefer-d': 'off',
+    'vue/no-v-html': 'off',            // a template rule
+    'vue/no-static-inline-styles': 'error',
   },
 })
 ```
 
-**Template rules** go under `settings.vue.rules` — oxlint does not know these
-names, so they live in a key it ignores:
-
-```js
-export default defineConfig({
-  ...preset,
-
-  settings: {
-    vue: {
-      rules: {
-        ...preset.settings.vue.rules,
-        'vue/no-v-html': 'off',
-        'vue/no-static-inline-styles': 'error',
-      },
-    },
-  },
-})
-```
+Template rules and oxlint's own `vue/*` rules share the `vue/` prefix but no
+names, so each routes itself — template rules move to `settings.vue.rules`, a
+key oxlint ignores because it does not implement them. You never write that
+nesting yourself, though an explicit `settings.vue.rules` still works and wins.
 
 Severities are oxlint's throughout: `'off'` / `'warn'` / `'error'`, `0` / `1` /
-`2`, or `['warn', …]` with options.
+`2`, or `['warn', …]` with options. Anything else you pass — `ignorePatterns`,
+`globals`, `plugins` — replaces the preset's value for that key.
 [Template rule list →](https://github.com/vad1ym/oxlint-vue/blob/main/docs/rules.md)
 
 **Formatting** lives in `oxfmt.config.mjs`:
@@ -81,20 +69,19 @@ export default {
 }
 ```
 
-> Spread the preset rather than using `extends`. oxlint does **not** inherit
-> `ignorePatterns` through `extends`, so a config written that way lints all of
-> `node_modules`; a spread carries everything across. oxfmt has no `extends` at
-> all.
+> `antfu()` returns a complete config, which is why there is no `extends` here:
+> oxlint does **not** inherit `ignorePatterns` through `extends`, so a config
+> written that way lints all of `node_modules`. oxfmt has no `extends` at all.
 
 <details>
-<summary>Plain JSON, without the spread</summary>
+<summary>Plain JSON, without the function</summary>
 
 JS configs are experimental in oxlint and need Node. If you would rather have
 JSON, `extends` works for rules — but you have to repeat `ignorePatterns`
-yourself, and the formatter preset has to be copied:
+yourself, route template rules by hand, and copy the formatter preset.
 
-The presets ship in both forms — `antfu-oxlint-vue/oxlintrc` is the JS module
-spread above, `antfu-oxlint-vue/oxlintrc.json` the same content as JSON.
+The preset ships in both forms: `antfu-oxlint-vue/oxlintrc` is the raw object
+`antfu()` builds on, `antfu-oxlint-vue/oxlintrc.json` the same content as JSON.
 
 ```jsonc
 // .oxlintrc.json

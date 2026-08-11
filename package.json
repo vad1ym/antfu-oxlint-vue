@@ -26,16 +26,19 @@
     "code-style"
   ],
   "exports": {
+    ".": "./index.js",
     "./oxlintrc": "./configs/antfu.oxlintrc.js",
     "./oxfmtrc": "./configs/antfu.oxfmtrc.js",
     "./oxlintrc.json": "./configs/antfu.oxlintrc.json",
     "./oxfmtrc.json": "./configs/antfu.oxfmtrc.json",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./native-vue-rules": "./configs/native-vue-rules.js"
   },
   "files": [
     "LICENSE",
     "README.md",
-    "configs"
+    "configs",
+    "index.js"
   ],
   "packageManager": "pnpm@11.1.3",
   "engines": {

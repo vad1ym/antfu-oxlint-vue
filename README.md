@@ -11,20 +11,21 @@ waiting for it, this is that config.
 
 > ### 👉 Writing Vue?
 >
-> **[oxlint-vue](https://github.com/vad1ym/oxlint-vue)** makes oxlint read
-> `<template>`, which it otherwise skips — so a component used only in the
-> template is not reported unused, and expressions inside `{{ }}` get linted.
-> It also adds the 18 structural template rules this preset configures.
->
-> ```bash
-> npm i -D antfu-oxlint-vue oxlint-vue
-> ```
+> **[oxlint-vue](https://github.com/vad1ym/oxlint-vue)** comes with this
+> package. It makes oxlint read `<template>`, which it otherwise skips — so a
+> component used only in the template is not reported unused, expressions
+> inside `{{ }}` get linted, and the 18 structural rules this preset
+> configures come alive.
 >
 > That package is the engine; this one is the style. Either works alone.
 
 ```bash
-npm install -D antfu-oxlint-vue oxlint oxfmt
+npm install -D antfu-oxlint-vue
+npx oxlint-vue init
 ```
+
+That is the whole setup. `oxlint-vue` comes with this package and brings
+`oxlint` and `oxfmt` with it; `init` finds the presets and writes both configs:
 
 ```jsonc
 // .oxlintrc.json
@@ -34,19 +35,39 @@ npm install -D antfu-oxlint-vue oxlint oxfmt
 }
 ```
 
-`ignorePatterns` is repeated on purpose: oxlint does **not** inherit it through
-`extends`, so a preset cannot supply it for you. A `.gitignore` covers the same
-ground and oxlint honours that, but the explicit list is what makes the config
-correct on its own.
-
-```jsonc
-// .oxfmtrc.json — copy it, oxfmt has no `extends`
+```bash
+npx oxlint-vue src                      # lint
+npx oxlint-vue src --fix --format-code  # fix and format
 ```
+
+<details>
+<summary>Writing the config by hand</summary>
+
+`ignorePatterns` has to be repeated in your own config: oxlint does **not**
+inherit it through `extends`, so a preset cannot supply it for you. Following
+the snippet without it lints all of `node_modules`. A `.gitignore` masks the
+problem, which is why it is easy to miss.
+
+oxfmt has no `extends` at all, so its preset is copied rather than referenced —
+`init` does this for you:
 
 ```bash
 cp node_modules/antfu-oxlint-vue/configs/antfu.oxfmtrc.json .oxfmtrc.json
+```
+</details>
+
+### Without Vue
+
+The presets are plain oxlint and oxfmt configs, so they work on a `.ts`-only
+project with the tools directly:
+
+```bash
+npm install -D antfu-oxlint-vue oxlint oxfmt
 npx oxlint && npx oxfmt --write .
 ```
+
+Only the 18 template rules under `settings.vue.rules` need `oxlint-vue`; oxlint
+ignores that key on its own.
 
 ## What you get
 
@@ -138,15 +159,15 @@ looks unused, and nothing inside `{{ }}` is checked at all.
 
 [`oxlint-vue`](https://github.com/vad1ym/oxlint-vue) closes that gap and adds
 18 structural template rules, which this preset already configures under
-`settings.vue.rules` (a key oxlint itself ignores):
+`settings.vue.rules` — a key oxlint itself ignores. It is a dependency of this
+package, so it is already there:
 
 ```bash
-npm install -D oxlint-vue
 npx oxlint-vue src
 ```
 
-Without it the `settings` block is simply inert — the rest of the preset works
-on plain `.ts`/`.js` exactly the same.
+Used without it — running `oxlint` directly, as in *Without Vue* above — the
+`settings` block is simply inert and the rest of the preset behaves the same.
 
 ## Overriding
 

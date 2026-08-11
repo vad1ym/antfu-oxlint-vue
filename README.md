@@ -25,55 +25,90 @@ rules. Everything is included — nothing else to install or enable.
 
 ## Overriding
 
-Your `.oxlintrc.json` extends the preset, so anything you put in it wins.
+`init` writes `oxlint.config.mjs`, which spreads the preset — so anything you
+add wins, and you can see exactly what you inherit.
 
 **oxlint rules** go under `rules`:
 
-```jsonc
-{
-  "extends": ["./node_modules/antfu-oxlint-vue/configs/antfu.oxlintrc.json"],
-  "ignorePatterns": ["**/node_modules/**", "**/dist/**"],
+```js
+import { defineConfig } from 'oxlint'
+import preset from 'antfu-oxlint-vue/oxlintrc'
 
-  "rules": {
-    "no-console": "off",
-    "typescript/no-explicit-any": "error",
-    "regexp/prefer-d": "off"
-  }
-}
+export default defineConfig({
+  ...preset,
+
+  rules: {
+    ...preset.rules,
+    'no-console': 'off',
+    'typescript/no-explicit-any': 'error',
+    'regexp/prefer-d': 'off',
+  },
+})
 ```
 
 **Template rules** go under `settings.vue.rules` — oxlint does not know these
 names, so they live in a key it ignores:
 
-```jsonc
-{
-  "settings": {
-    "vue": {
-      "rules": {
-        "vue/no-v-html": "off",
-        "vue/no-static-inline-styles": "error"
-      }
-    }
-  }
-}
+```js
+export default defineConfig({
+  ...preset,
+
+  settings: {
+    vue: {
+      rules: {
+        ...preset.settings.vue.rules,
+        'vue/no-v-html': 'off',
+        'vue/no-static-inline-styles': 'error',
+      },
+    },
+  },
+})
 ```
 
-Severities are oxlint's throughout: `"off"` / `"warn"` / `"error"`, `0` / `1` /
-`2`, or `["warn", …]` with options.
+Severities are oxlint's throughout: `'off'` / `'warn'` / `'error'`, `0` / `1` /
+`2`, or `['warn', …]` with options.
 [Template rule list →](https://github.com/vad1ym/oxlint-vue/blob/main/docs/rules.md)
 
-**Formatting** lives in `.oxfmtrc.json`, which `init` copies. oxfmt has no
-`extends`, so edit that file directly:
+**Formatting** lives in `oxfmt.config.mjs`:
 
-```jsonc
-{
-  "semi": true,              // override the preset
-  "sortTailwindcss": {}      // opt in to Tailwind class sorting
+```js
+import preset from 'antfu-oxlint-vue/oxfmtrc'
+
+export default {
+  ...preset,
+  semi: true,              // override the preset
+  sortTailwindcss: {},     // opt in to Tailwind class sorting
 }
 ```
 
-> `ignorePatterns` belongs in your own config: oxlint does **not** inherit it
-> through `extends`, so no preset can supply it. `init` writes it for you.
+> Spread the preset rather than using `extends`. oxlint does **not** inherit
+> `ignorePatterns` through `extends`, so a config written that way lints all of
+> `node_modules`; a spread carries everything across. oxfmt has no `extends` at
+> all.
+
+<details>
+<summary>Plain JSON, without the spread</summary>
+
+JS configs are experimental in oxlint and need Node. If you would rather have
+JSON, `extends` works for rules — but you have to repeat `ignorePatterns`
+yourself, and the formatter preset has to be copied:
+
+The presets ship in both forms — `antfu-oxlint-vue/oxlintrc` is the JS module
+spread above, `antfu-oxlint-vue/oxlintrc.json` the same content as JSON.
+
+```jsonc
+// .oxlintrc.json
+{
+  "extends": ["./node_modules/antfu-oxlint-vue/configs/antfu.oxlintrc.json"],
+  "ignorePatterns": ["**/node_modules/**", "**/dist/**"],
+  "rules": { "no-console": "off" }
+}
+```
+
+```bash
+cp node_modules/antfu-oxlint-vue/configs/antfu.oxfmtrc.json .oxfmtrc.json
+```
+</details>
 
 ## How it compares
 
@@ -104,8 +139,12 @@ impossible. Measured on real code, `avoid` disagrees less.
 
 ## Without Vue
 
-The presets are plain oxlint and oxfmt configs. On a `.ts`-only project use
-the tools directly — the `settings.vue.rules` block is simply inert:
+`oxlint-vue` is a drop-in for oxlint: it lints and formats `.ts` and `.js`
+exactly as oxlint does, so the setup above is the same on a project with no
+`.vue` files at all — the `settings.vue.rules` block is simply inert.
+
+The presets are also plain oxlint and oxfmt configs, so you can point the
+tools at them directly if you prefer:
 
 ```bash
 npm install -D antfu-oxlint-vue oxlint oxfmt

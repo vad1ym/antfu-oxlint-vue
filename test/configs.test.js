@@ -173,3 +173,27 @@ test('the README is honest that ignorePatterns is not inherited', () => {
     'the preset should still ignore node_modules when used directly',
   )
 })
+
+test('the JS and JSON presets carry identical content', async () => {
+  // Two formats of one preset drift silently. The JS form is what `init`
+  // spreads; the JSON stays for `extends` and non-Node runtimes, and both
+  // have to say the same thing.
+  for (const [js, json] of [
+    ['antfu.oxlintrc.js', 'antfu.oxlintrc.json'],
+    ['antfu.oxfmtrc.js', 'antfu.oxfmtrc.json'],
+  ]) {
+    const fromJs = (await import(path.join(ROOT, 'configs', js))).default
+    const fromJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'configs', json), 'utf8'))
+    // $schema is an editor hint, meaningless in a JS module.
+    delete fromJson.$schema
+    assert.deepEqual(fromJs, fromJson, `${js} and ${json} have diverged`)
+  }
+})
+
+test('the JS presets are importable by their public names', async () => {
+  const lint = (await import('antfu-oxlint-vue/oxlintrc')).default
+  const fmt = (await import('antfu-oxlint-vue/oxfmtrc')).default
+  assert.ok(Object.keys(lint.rules).length > 90, 'lint preset looks empty')
+  assert.ok(lint.ignorePatterns?.length, 'ignorePatterns must survive the spread')
+  assert.equal(fmt.semi, false, 'format preset should carry the antfu style')
+})

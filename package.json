@@ -26,8 +26,10 @@
     "code-style"
   ],
   "exports": {
-    "./oxlintrc": "./configs/antfu.oxlintrc.json",
-    "./oxfmtrc": "./configs/antfu.oxfmtrc.json",
+    "./oxlintrc": "./configs/antfu.oxlintrc.js",
+    "./oxfmtrc": "./configs/antfu.oxfmtrc.js",
+    "./oxlintrc.json": "./configs/antfu.oxlintrc.json",
+    "./oxfmtrc.json": "./configs/antfu.oxfmtrc.json",
     "./package.json": "./package.json"
   },
   "files": [
